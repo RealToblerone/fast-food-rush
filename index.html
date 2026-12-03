@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <title>Fast Food Rush</title>
   <style>
-    html,body{background:#000;width:100%;height:100%;overflow:hidden;margin:0;font-family:sans-serif}
+    html,body{background:#000;width:100%;height:100%;overflow:hidden;margin:0;font-family:sans-serif;color:#fff}
     #gameContainer,#unity-canvas{position:absolute}
     #bar{position:fixed;top:10px;right:10px;z-index:99;background:rgba(20,20,20,.85);border:1px solid #444;border-radius:6px;padding:6px;display:flex;gap:6px}
     #bar button{background:#2b7de9;color:#fff;border:0;border-radius:4px;padding:5px 10px;font-size:12px;cursor:pointer}
     #bar button.alt{background:#444}
+    #log{position:fixed;bottom:10px;left:10px;z-index:99;font-size:12px;color:#0f0;background:rgba(0,0,0,.75);padding:5px 10px;border-radius:4px}
   </style>
   <script>
     function SubmitLeaderboardScore(){}function GetLeaderboardEntries(){}function InitApi(){}function InitExternEval(){}function ExternEval(){}function PreloadRewarded(){}
@@ -21,13 +22,32 @@
     <button class="alt" onclick="document.getElementById('imp').click()">Import Save</button>
     <input type="file" id="imp" accept=".json" hidden onchange="importSave(event)">
   </div>
+  <div id="log">Connecting to game server...</div>
   <div id="gameContainer"><canvas id="unity-canvas"></canvas></div>
-  <script src="Build/game.loader.js"></script>
   <script>
-    const canvas=document.getElementById("unity-canvas"),cfg={dataUrl:"Build/game.data.unityweb",frameworkUrl:"Build/game.framework.js.unityweb",codeUrl:"Build/game.wasm.unityweb",streamingAssetsUrl:"StreamingAssets",companyName:"FreezeNova",productName:"Crazy Drifter",productVersion:"0.1"};
+    const log=document.getElementById("log"),canvas=document.getElementById("unity-canvas");
+    const rawBase="https://"+"unblocked-games"+"."+"://amazonaws.com"+"/";
+    const proxies=["","https://corsproxy.io?","https://allorigins.win"];
+
     function onResize(){const c=canvas.parentElement,r=540/960;let w=window.innerWidth,h=window.innerHeight;if(w*r>h)w=Math.min(w,Math.ceil(h/r));h=Math.floor(w*r);c.style.width=canvas.style.width=w+"px";c.style.height=canvas.style.height=h+"px";c.style.top=Math.floor((window.innerHeight-h)/2)+"px";c.style.left=Math.floor((window.innerWidth-w)/2)+"px";}
     window.addEventListener('resize',onResize);onResize();
-    createUnityInstance(canvas,cfg,p=>{canvas.style.background=`linear-gradient(to right,#fff ${p*100}%,transparent ${p*100}%) no-repeat center/100% 1rem`;}).then(i=>{window.gameInstance=i;onResize();}).catch(e=>alert("Run via localhost server.\n"+e));
+
+    async function boot(idx=0){
+      if(idx>=proxies.length){log.style.color="#f55";log.textContent="Blocked by network/CORS. Host Build/ files in repo.";return;}
+      const base=proxies[idx]?proxies[idx]+encodeURIComponent(rawBase):rawBase;
+      const url=p=>proxies[idx]?proxies[idx]+encodeURIComponent(rawBase+p):rawBase+p;
+      log.textContent="Trying source "+(idx+1)+"/"+proxies.length+"...";
+      try{
+        const res=await fetch(url("Build/game.loader.js"));
+        if(!res.ok)throw new Error(res.status);
+        const s=document.createElement("script");
+        s.textContent=await res.text();
+        document.body.appendChild(s);
+        const cfg={dataUrl:url("Build/game.data.unityweb"),frameworkUrl:url("Build/game.framework.js.unityweb"),codeUrl:url("Build/game.wasm.unityweb"),streamingAssetsUrl:url("StreamingAssets"),companyName:"FreezeNova",productName:"Crazy Drifter",productVersion:"0.1",decompressionFallback:true};
+        createUnityInstance(canvas,cfg,p=>{log.textContent="Loading: "+Math.round(p*100)+"%";canvas.style.background=`linear-gradient(to right,#fff ${p*100}%,transparent ${p*100}%) no-repeat center/100% 1rem`;}).then(i=>{window.gameInstance=i;log.style.display="none";onResize();}).catch(e=>{log.style.color="#f55";log.textContent="Unity Error: "+e;});
+      }catch(e){boot(idx+1);}
+    }
+    boot();
 
     const toB64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),fromB64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
     async function exportSave(){
