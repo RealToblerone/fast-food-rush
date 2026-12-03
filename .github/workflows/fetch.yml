@@ -1,0 +1,26 @@
+name: Fetch Game Files
+on: workflow_dispatch
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Build files
+        run: |
+          BUCKET="unblocked-games"
+          HOST="://amazonaws.com"
+          BASE="https://${BUCKET}.${HOST}/Build"
+          mkdir -p Build
+          curl -fL "${BASE}/game.loader.js" -o Build/game.loader.js
+          curl -fL "${BASE}/game.data.unityweb" -o Build/game.data.unityweb
+          curl -fL "${BASE}/game.framework.js.unityweb" -o Build/game.framework.js.unityweb
+          curl -fL "${BASE}/game.wasm.unityweb" -o Build/game.wasm.unityweb
+      - name: Commit files
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add Build/
+          git commit -m "Add game build files"
+          git push
